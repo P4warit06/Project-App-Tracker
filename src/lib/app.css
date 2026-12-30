@@ -1,0 +1,106 @@
+:root {
+	color-scheme: light dark;
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+}
+
+body {
+	margin: 0;
+}
+
+main {
+	max-width: 32rem;
+	margin: 0 auto;
+	padding: max(1rem, env(safe-area-inset-top)) 1rem 2rem;
+}
+
+header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+h1 {
+	font-size: 1.25rem;
+}
+
+h2 {
+	font-size: 1rem;
+	margin-top: 0;
+}
+
+.card {
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+	border-radius: 0.75rem;
+	padding: 1rem;
+	margin-bottom: 1.5rem;
+}
+
+.status {
+	font-size: 2rem;
+	font-weight: 700;
+	margin: 0;
+}
+
+.muted {
+	opacity: 0.7;
+}
+
+.error {
+	color: light-dark(#a4000f, #ff8a80);
+}
+
+label {
+	display: block;
+}
+
+/* 16px inputs stop iOS from zooming on focus; 44px is a comfortable touch target. */
+input,
+button {
+	font: inherit;
+	min-height: 44px;
+	border-radius: 0.5rem;
+	border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+	padding: 0 0.75rem;
+}
+
+input {
+	box-sizing: border-box;
+	width: 100%;
+	margin-bottom: 0.75rem;
+}
+
+button.primary {
+	background: #2f5fd0;
+	border-color: #2f5fd0;
+	color: white;
+}
+
+button:disabled {
+	opacity: 0.5;
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+ol {
+	list-style: none;
+	padding: 0;
+}
+
+li {
+	border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+	padding: 0.5rem 0;
+}
+
+li p {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+li time {
+	margin-left: 0.5rem;
+}
