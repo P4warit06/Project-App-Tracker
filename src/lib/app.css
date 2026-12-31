@@ -1,0 +1,169 @@
+/* Black and white liquid glass: https://developer.apple.com/design/human-interface-guidelines/materials */
+:root {
+	color-scheme: dark;
+	font-family: system-ui, sans-serif;
+	line-height: 1.45;
+	background: black;
+	color: white;
+}
+
+body {
+	margin: 0;
+}
+
+main {
+	box-sizing: border-box;
+	max-width: 30rem;
+	margin: 0 auto;
+	padding: max(1rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
+	display: grid;
+	gap: 0.75rem;
+}
+
+main > * {
+	min-width: 0;
+}
+
+/* Fixed and never animated, so the blur above it stays cheap on a phone. */
+.liquid {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	overflow: hidden;
+}
+
+.liquid i {
+	position: absolute;
+	background: linear-gradient(155deg, white 20%, #8c8c8c);
+}
+
+.liquid i:nth-child(1) {
+	width: 19rem;
+	height: 17rem;
+	top: 5.5rem;
+	right: max(-5rem, calc(50% - 19rem));
+	border-radius: 58% 42% 37% 63% / 46% 58% 42% 54%;
+}
+
+.liquid i:nth-child(2) {
+	width: 13rem;
+	height: 15rem;
+	top: 46%;
+	left: max(-4.5rem, calc(50% - 19rem));
+	border-radius: 41% 59% 60% 40% / 55% 44% 56% 45%;
+}
+
+.liquid i:nth-child(3) {
+	width: 9rem;
+	height: 8rem;
+	bottom: 4%;
+	right: max(-1rem, calc(50% - 16rem));
+	border-radius: 50% 50% 38% 62% / 60% 44% 56% 40%;
+}
+
+/* The tint keeps white text readable even over a pure white shape. */
+.glass {
+	padding: 1.25rem;
+	border-radius: 1.75rem;
+	background: linear-gradient(160deg, rgb(38 38 38 / 0.62), rgb(0 0 0 / 0.7));
+	-webkit-backdrop-filter: blur(14px) brightness(0.85);
+	backdrop-filter: blur(14px) brightness(0.85);
+	box-shadow:
+		inset 0 0 0 1px rgb(255 255 255 / 0.16),
+		inset 0 1.5px 1px rgb(255 255 255 / 0.6),
+		inset 0 -1.5px 2px rgb(255 255 255 / 0.18),
+		0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	.glass {
+		background: #111;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}
+
+header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+h1 {
+	font-size: 1.375rem;
+	letter-spacing: -0.02em;
+	margin: 0;
+}
+
+h2 {
+	font-size: 1.0625rem;
+	margin: 0 0 0.75rem;
+}
+
+.muted {
+	color: #d2d2d2;
+	font-size: 0.875rem;
+}
+
+.error {
+	margin: 0;
+	padding: 0.75rem 1rem;
+	border-radius: 1rem;
+	background: white;
+	color: black;
+	font-weight: 600;
+}
+
+label {
+	display: block;
+	margin-bottom: 0.25rem;
+}
+
+/* 16px inputs stop iOS from zooming on focus; 44px is a comfortable touch target. */
+input,
+button {
+	font: inherit;
+	color: inherit;
+	min-height: 44px;
+	border: 0;
+	background: rgb(255 255 255 / 0.14);
+	box-shadow:
+		inset 0 0 0 1px rgb(255 255 255 / 0.28),
+		inset 0 1px 1px rgb(255 255 255 / 0.45);
+}
+
+input {
+	box-sizing: border-box;
+	width: 100%;
+	border-radius: 0.875rem;
+	padding: 0 0.875rem;
+	margin-bottom: 0.75rem;
+	background: rgb(0 0 0 / 0.45);
+}
+
+button {
+	border-radius: 1.375rem;
+	padding: 0 1.125rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+/* Header buttons float over the scene, so they need their own dark tint. */
+header button {
+	background: rgb(20 20 20 / 0.8);
+}
+
+button.primary,
+button:active:not(:disabled) {
+	background: white;
+	color: black;
+}
+
+button:disabled {
+	opacity: 0.5;
+}
+
+:focus-visible {
+	outline: 3px solid white;
+	outline-offset: 3px;
+}

@@ -1,0 +1,67 @@
+# Creates or updates the database tables and deploys the server functions.
+# Start it by hand: Actions > Deploy Supabase > Run workflow. See docs/deploy.md.
+name: Deploy Supabase
+
+on:
+  workflow_dispatch:
+    inputs:
+      line:
+        description: Also deploy the LINE bot (set LINE_CHANNEL_SECRET in Supabase first)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: deploy-supabase
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Actions are pinned to commits, so a moved tag cannot run other code with these secrets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.8.0
+
+      - name: Check that the secrets are set
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROJECT: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          missing=0
+          [ -n "$TOKEN" ] || { echo "::error::Add the secret SUPABASE_ACCESS_TOKEN"; missing=1; }
+          [ -n "$PASSWORD" ] || { echo "::error::Add the secret SUPABASE_DB_PASSWORD"; missing=1; }
+          [ -n "$PROJECT" ] || { echo "::error::Add the secret SUPABASE_PROJECT_ID"; missing=1; }
+          exit "$missing"
+
+      - name: Connect to the project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROJECT: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: supabase link --project-ref "$PROJECT"
+
+      - name: Create or update the tables
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase db push --remote --yes
+
+      - name: Deploy the Shortcut receiver
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy ingest --use-api --yes
+
+      - name: Deploy the LINE bot
+        if: inputs.line
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy line-webhook --use-api --yes
