@@ -18,16 +18,40 @@ export interface StatusEvent {
 	occurred_at: string;
 }
 
-/** Only "manual" is connected. The others exist as previews in the demo. */
-const SOURCES: Record<string, { label: string; types: Record<string, string> }> = {
+interface Source {
+	label: string;
+	/** What the sender agrees to when switching this on. */
+	shares: string;
+	types: Record<string, string>;
+}
+
+/** Everything that can appear in the app. The database has the matching list in source_types. */
+export const SOURCES: Record<string, Source> = {
 	manual: {
 		label: 'Status',
+		shares: 'The status you tap, and your note',
 		types: Object.fromEntries(STATUSES.map(({ type, label }) => [type, label]))
 	},
-	line: { label: 'LINE', types: { message: 'New message' } },
-	place: { label: 'Place', types: { arrived: 'Arrived', left: 'Left' } },
-	tiktok: { label: 'TikTok', types: { opened: 'Opened', closed: 'Closed' } },
-	roblox: { label: 'Roblox', types: { playing: 'Playing', stopped: 'Stopped' } }
+	line: {
+		label: 'LINE',
+		shares: 'Your messages in the one group you link',
+		types: { message: 'New message' }
+	},
+	place: {
+		label: 'Place',
+		shares: 'When you arrive at or leave places you choose',
+		types: { arrived: 'Arrived', left: 'Left' }
+	},
+	tiktok: {
+		label: 'TikTok',
+		shares: 'When you open and close TikTok',
+		types: { opened: 'Opened', closed: 'Closed' }
+	},
+	roblox: {
+		label: 'Roblox',
+		shares: 'When you start and stop, and the game you type',
+		types: { playing: 'Playing', stopped: 'Stopped' }
+	}
 };
 
 export function sourceLabel(source: string): string {

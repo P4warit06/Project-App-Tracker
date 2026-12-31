@@ -3,8 +3,11 @@
 A small two-person status app. One person (the **sender**) chooses what to share; the other
 (the **viewer**) sees the current status and a timeline.
 
-It collects nothing on its own: no location, no polling of LINE, TikTok or Roblox accounts,
-no reading of another phone's notifications. Every update is something the sender sent.
+Every update comes from the sender: a status they tap, a Shortcut they set up on their own iPhone
+(Roblox, TikTok, places), or their messages in a LINE group they link. The app never polls anyone's
+accounts, stores no coordinates and cannot read another phone's notifications.
+
+Give the sender [their own setup guide](docs/partner-setup.md).
 
 ## How privacy is enforced
 
@@ -12,10 +15,13 @@ The rules live in the database, using
 [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security),
 so changing the browser code cannot get around them.
 
-- Sharing is off until the sender turns it on.
+- Every source is off until the sender turns it on.
 - Only the sender can add, delete or share updates. The viewer can only read.
-- Pausing hides everything from the viewer and sends no alert.
-- Updates expire after 7 days. "Stop sharing and delete all" erases them at once.
+- Switching a source off hides it from the viewer and sends no alert.
+- Updates expire after 7 days. "Delete all" erases them at once.
+- Shortcut tokens are stored only as a hash and stop after 30 days unless the sender renews them.
+- The LINE bot stores messages only from the sender, only in the group they linked with a code
+  created on their own page.
 
 **Limit:** whoever manages the Supabase project can read the database directly, including
 paused entries. Tell the sender this before they join.
@@ -38,8 +44,8 @@ Needs Node 22.18 or newer and a [Supabase](https://supabase.com/docs) project.
 2. **Close registration.** Under Authentication settings, turn off new user sign-ups and
    anonymous sign-ins, and set the minimum password length to 12 or more.
 
-3. **Add the two accounts** under Authentication > Users. Each person should type their own
-   password.
+3. **Add the two accounts** under Authentication > Users. The sender should then change their
+   password in the app, so that only they know it.
 
 4. **Give each account its role** in the SQL Editor:
 
@@ -75,6 +81,32 @@ On [Cloudflare Pages](https://developers.cloudflare.com/pages/), use build comma
 `npm run build` and output directory `build`, and set `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY` and `NODE_VERSION=22`. Security headers are in `static/_headers`.
 
+## Connect Shortcuts and LINE
+
+Only needed if the sender wants the automatic sources.
+
+1. **LINE only:** create a LINE Official Account, enable the
+   [Messaging API](https://developers.line.biz/en/docs/messaging-api/getting-started/), and allow
+   the bot to [join group chats](https://developers.line.biz/en/docs/messaging-api/group-chats/).
+   Copy the channel secret into `supabase/functions/.env` (see `.env.example` there), then:
+
+   ```bash
+   npx supabase secrets set --env-file supabase/functions/.env
+   ```
+
+2. **Deploy the [functions](https://supabase.com/docs/guides/functions).** Leave out
+   `line-webhook` if you do not use LINE.
+
+   ```bash
+   npx supabase functions deploy ingest line-webhook
+   ```
+
+3. **LINE only:** in the LINE Developers console, set the webhook URL to
+   `https://YOUR_PROJECT_REF.supabase.co/functions/v1/line-webhook` and turn webhooks on. Then add
+   the bot to a group with both of you.
+
+The sender does the rest from their own page.
+
 ## Try it without any accounts
 
 The demo is the real screens running on invented data, with a scripted partner. It has no
@@ -83,9 +115,6 @@ backend and builds to a single file, `build-demo/index.html`.
 ```bash
 npm run build:demo
 ```
-
-LINE, Place, TikTok and Roblox cards appear there as previews only. In the app itself, the only
-connected source is the status the sender taps.
 
 ## Test
 
@@ -108,5 +137,7 @@ npm run test:rls
 - Installing to the Home Screen and
   [push alerts on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
   Until then the viewer updates while the app is open.
-- An optional [Shortcuts](https://support.apple.com/guide/shortcuts/welcome/ios) automation on
-  the sender's own phone.
+- Filtering the timeline by source.
+
+These are not possible: private LINE chats, TikTok repost times, anything inside Love8, and
+detecting the Roblox game automatically.

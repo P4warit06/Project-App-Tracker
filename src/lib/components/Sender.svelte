@@ -1,18 +1,30 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Connections from './Connections.svelte';
+	import Password from './Password.svelte';
+	import Switch from './Switch.svelte';
 	import Timeline from './Timeline.svelte';
-	import { deleteEvent, isSharing, sendStatus, setSharing, stopSharing } from '#lib/api.ts';
+	import {
+		deleteEvent,
+		listShared,
+		pauseAll,
+		sendStatus,
+		setSharing,
+		stopSharing
+	} from '#lib/api.ts';
 	import { Feed } from '#lib/feed.svelte.ts';
-	import { NOTE_MAX, STATUSES, type StatusType } from '#lib/status.ts';
+	import { NOTE_MAX, SOURCES, STATUSES, type StatusType } from '#lib/status.ts';
 
 	const feed = new Feed();
 	const id = $props.id();
 	// undefined until loaded, so the page never claims "off" while it does not know.
-	let sharing = $state<boolean>();
+	let shared = $state<string[]>();
 	let note = $state('');
 	let busy = $state(false);
 	let confirming = $state(false);
 	let error = $state('');
+	// Changes when everything is erased, so the connection list reloads.
+	let erased = $state(0);
 
 	onMount(() => {
 		load();
@@ -21,9 +33,9 @@
 
 	async function load() {
 		try {
-			sharing = await isSharing();
+			shared = await listShared();
 		} catch {
-			error = 'Could not load your sharing setting. Reload to try again.';
+			error = 'Could not load your sharing settings. Reload to try again.';
 		}
 	}
 
@@ -41,11 +53,12 @@
 		busy = false;
 	}
 
-	const toggle = () =>
-		change(
-			() => setSharing(!sharing),
-			'Could not change sharing. Check your connection and try again.'
-		);
+	const NOT_CHANGED = 'Could not change sharing. Check your connection and try again.';
+
+	const toggle = (source: string) =>
+		change(() => setSharing(source, !shared?.includes(source)), NOT_CHANGED);
+
+	const pause = () => change(pauseAll, NOT_CHANGED);
 
 	const send = (type: StatusType) =>
 		change(async () => {
@@ -56,36 +69,40 @@
 	const removeLatest = () =>
 		change(() => deleteEvent(feed.events[0].id), 'Could not delete. Try again.');
 
-	const stop = () => change(stopSharing, 'Could not stop sharing. Try again.');
+	const stop = () =>
+		change(async () => {
+			await stopSharing();
+			erased++;
+		}, 'Could not stop sharing. Try again.');
 </script>
 
 {#if error || feed.error}<p class="error" role="alert">{error || feed.error}</p>{/if}
 
-{#if sharing === undefined}
+{#if shared === undefined}
 	<p class="muted">Loading…</p>
 {:else}
 	<section aria-labelledby="{id}-sharing" class="glass">
-		<div class="row">
-			<h2 id="{id}-sharing">Sharing is {sharing ? 'on' : 'off'}</h2>
-			<button
-				class="switch"
-				role="switch"
-				aria-checked={sharing}
-				aria-label="Share my status"
+		<h2 id="{id}-sharing">What you share</h2>
+		{#each Object.entries(SOURCES) as [source, { label, shares }] (source)}
+			<Switch
+				{label}
+				detail={shares}
+				on={shared.includes(source)}
 				disabled={busy}
-				onclick={toggle}
-			></button>
-		</div>
+				toggle={() => toggle(source)}
+			/>
+		{/each}
+		{#if shared.length}
+			<button class="wide" disabled={busy} onclick={pause}>Pause all</button>
+		{/if}
 		<p class="muted">
-			{sharing
-				? 'Your viewer can see the updates below.'
-				: 'Your viewer sees nothing. No alert is sent when you pause.'}
-			Whoever manages this app's database can read stored updates there, even while paused.
-			Deleting removes them.
+			Your viewer sees nothing from a source that is off, and gets no alert when you switch it
+			off. Whoever manages this app's database can read stored updates there. Deleting removes
+			them.
 		</p>
 	</section>
 
-	{#if sharing}
+	{#if shared.includes('manual')}
 		<section aria-labelledby="{id}-send" class="glass">
 			<h2 id="{id}-send">Send a status</h2>
 			<div class="buttons">
@@ -100,34 +117,37 @@
 
 	<Timeline {feed} empty="You have not sent anything." />
 
-	{#if feed.events.length}
+	{#key erased}<Connections />{/key}
+
+	<Password />
+
+	<section aria-labelledby="{id}-delete" class="glass">
+		<h2 id="{id}-delete">Delete</h2>
 		<div class="buttons">
-			<button disabled={busy} onclick={removeLatest}>Delete latest</button>
+			<button disabled={busy || !feed.events.length} onclick={removeLatest}>Delete latest</button>
 			{#if confirming}
 				<button class="primary" disabled={busy} onclick={stop}>Yes, delete all</button>
 			{:else}
-				<button disabled={busy} onclick={() => (confirming = true)}>Stop and delete all</button>
+				<button disabled={busy} onclick={() => (confirming = true)}>Delete all</button>
 			{/if}
 		</div>
 		{#if confirming}
-			<p role="status">This turns sharing off and deletes everything you sent.</p>
+			<p role="status">
+				This switches everything off, deletes everything you sent, and removes your Shortcut
+				token and LINE link.
+			</p>
 		{/if}
-	{/if}
+	</section>
 {/if}
 
 <style>
 	p {
-		margin: 0;
+		margin: 0.75rem 0 0;
 	}
 
-	.row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.row h2 {
-		margin: 0;
+	.wide {
+		width: 100%;
+		margin-top: 0.75rem;
 	}
 
 	.buttons {
@@ -138,53 +158,5 @@
 
 	label {
 		margin-top: 1rem;
-	}
-
-	/* The visible track is 32px tall inside a 44px tap area. */
-	.switch {
-		flex: none;
-		width: 3.5rem;
-		padding: 0;
-		border: 0;
-		background: none;
-		box-shadow: none;
-		position: relative;
-	}
-
-	.switch::before,
-	.switch::after {
-		content: '';
-		position: absolute;
-		border-radius: 1rem;
-	}
-
-	.switch::before {
-		inset: 6px 0;
-		background: rgb(255 255 255 / 0.2);
-		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5);
-	}
-
-	.switch::after {
-		top: 9px;
-		left: 3px;
-		width: 1.625rem;
-		height: 1.625rem;
-		background: white;
-		transition: transform 0.2s;
-	}
-
-	.switch[aria-checked='true']::before {
-		background: white;
-	}
-
-	.switch[aria-checked='true']::after {
-		background: black;
-		transform: translateX(1.5rem);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.switch::after {
-			transition: none;
-		}
 	}
 </style>

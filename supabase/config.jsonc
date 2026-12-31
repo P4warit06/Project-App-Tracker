@@ -11,10 +11,14 @@
 		"minimum_password_length": 12,
 		"email": { "enabled": true }
 	},
+	// These check their own token or signature, so Supabase must not ask for a login.
+	"functions": {
+		"ingest": { "verify_jwt": false },
+		"line-webhook": { "verify_jwt": false }
+	},
 	// Not used by this app.
 	"studio": { "enabled": false },
 	"storage": { "enabled": false },
-	"edge_runtime": { "enabled": false },
 	"analytics": { "enabled": false },
 	"local_smtp": { "enabled": false }
 }

@@ -34,8 +34,8 @@
 {/if}
 
 <p class="glass muted">
-	Test version. Claude plays the partner and all data is made up. LINE, Place, TikTok and Roblox
-	are previews and are not connected to anything.
+	Test version. Claude plays the partner and all data is made up. Nothing here is connected to a
+	real phone or account.
 </p>
 
 <style>

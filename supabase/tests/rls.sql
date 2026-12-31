@@ -82,3 +82,74 @@ insert into events (source, type) values ('manual', 'free');
 select stop_sharing();
 select expect_rows('select * from events', 0, 'stop_sharing erases history');
 select expect_rows('select * from share_settings where enabled', 0, 'stop_sharing turns sharing off');
+
+-- Shortcut tokens and the LINE bot.
+set role authenticated;
+set request.jwt.claim.sub = :'viewer';
+select expect_fail('select create_ingest_token()', 'viewer cannot create a token');
+select expect_fail('select renew_ingest_token()', 'viewer cannot renew a token');
+select expect_fail('select create_line_code()', 'viewer cannot create a LINE code');
+select expect_fail($$select ingest_event('x', 'tiktok', 'opened')$$, 'signed-in users cannot call ingest_event');
+select expect_fail($$select ingest_line_message('u', 'g', '1', 'hi', now())$$, 'signed-in users cannot forge LINE messages');
+select expect_fail($$select link_line('c', 'u', 'g')$$, 'signed-in users cannot call link_line');
+select expect_fail('select token_hash from ingest_tokens', 'token hashes are not readable');
+select expect_fail($$update ingest_tokens set expires_at = 'infinity'$$, 'token expiry cannot be edited');
+
+set request.jwt.claim.sub = :'sender';
+select create_ingest_token() as old_token \gset
+select create_ingest_token() as token \gset
+select create_line_code() as code \gset
+select expect_rows('select sender_id from ingest_tokens', 1, 'sender sees that a token exists');
+
+set request.jwt.claim.sub = :'viewer';
+select expect_rows('select sender_id from ingest_tokens', 0, 'viewer cannot see the token');
+select expect_rows('delete from line_links returning 1', 0, 'viewer cannot remove the LINE link');
+
+set role service_role;
+select expect_rows(format($$select 1 where ingest_event(%L, 'tiktok', 'opened') = 'bad_token'$$, :'old_token'), 1, 'a replaced token stops working');
+select expect_rows(format($$select 1 where ingest_event(%L, 'tiktok', 'opened') = 'not_sharing'$$, :'token'), 1, 'switched-off source stores nothing');
+select expect_rows(format($$select 1 where ingest_event(%L, 'line', 'message', 'fake') = 'bad_type'$$, :'token'), 1, 'a token cannot write LINE messages');
+select expect_rows(format($$select 1 where link_line(%L, 'Upartner', 'Cgroup')$$, 'wrongcode'), 0, 'wrong LINE code does not link');
+select expect_rows(format($$select 1 where link_line(%L, 'Upartner', 'Cgroup')$$, :'code'), 1, 'right LINE code links');
+select expect_rows(format($$select 1 where link_line(%L, 'Uother', 'Cgroup')$$, :'code'), 0, 'a LINE code works once');
+select expect_rows($$select 1 where ingest_line_message('Upartner', 'Cgroup', 'm1', 'hello', now())$$, 0, 'LINE is ignored until switched on');
+
+set role authenticated;
+set request.jwt.claim.sub = :'sender';
+insert into share_settings (source, enabled) values ('tiktok', true), ('line', true);
+
+set role service_role;
+select expect_rows(format($$select 1 where ingest_event(%L, 'tiktok', 'opened') = 'stored'$$, :'token'), 1, 'enabled Shortcut source is stored');
+select expect_rows($$select 1 where ingest_line_message('Upartner', 'Cgroup', 'm1', 'hello', now())$$, 1, 'partner message is stored');
+select expect_rows($$select 1 where ingest_line_message('Upartner', 'Cgroup', 'm1', 'hello', now())$$, 0, 'redelivery is not stored twice');
+select expect_rows($$select 1 where ingest_line_message('Uviewer', 'Cgroup', 'm2', 'hi', now())$$, 0, 'other people are never stored');
+select expect_rows($$select 1 where ingest_line_message('Upartner', 'Cother', 'm3', 'hi', now())$$, 0, 'other groups are never stored');
+
+set role authenticated;
+set request.jwt.claim.sub = :'viewer';
+select expect_rows($$select * from events where source in ('line', 'tiktok')$$, 2, 'viewer sees both new sources');
+
+set role service_role;
+select unsend_line_message('m1');
+select count(ingest_event(:'token', 'tiktok', 'closed')) from generate_series(1, 40) \g /dev/null
+reset role;
+select expect_rows($$select * from events where source = 'line'$$, 0, 'unsend deletes the message');
+select expect_rows($$select * from events where source = 'tiktok'$$, 30, 'Shortcut events are rate limited');
+
+delete from events where source = 'tiktok';
+update ingest_tokens set expires_at = now();
+set role service_role;
+select expect_rows(format($$select 1 where ingest_event(%L, 'tiktok', 'opened') = 'bad_token'$$, :'token'), 1, 'expired token is rejected');
+set role authenticated;
+set request.jwt.claim.sub = :'sender';
+select renew_ingest_token();
+set role service_role;
+select expect_rows(format($$select 1 where ingest_event(%L, 'tiktok', 'opened') = 'stored'$$, :'token'), 1, 'renewed token works again');
+
+set role authenticated;
+set request.jwt.claim.sub = :'sender';
+select stop_sharing();
+select expect_rows('select sender_id from ingest_tokens', 0, 'stop_sharing revokes the token');
+select expect_rows('select sender_id from line_links', 0, 'stop_sharing removes the LINE link');
+set role service_role;
+select expect_rows(format($$select 1 where ingest_event(%L, 'tiktok', 'opened') = 'bad_token'$$, :'token'), 1, 'revoked token is rejected');

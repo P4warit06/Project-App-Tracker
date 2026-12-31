@@ -3,7 +3,7 @@ import type { StatusEvent, StatusType } from '../lib/status.ts';
 // An in-memory stand-in for src/lib/api.ts. Everything in here is invented.
 
 let nextId = 1;
-let sharing = true;
+let shared = ['manual', 'line', 'place', 'tiktok', 'roblox'];
 let events: StatusEvent[] = [];
 const listeners = new Set<() => void>();
 
@@ -33,11 +33,12 @@ const story: [string, string, string | null][] = [
 ];
 let step = 0;
 
-/** Claude, as the partner, does the next thing. Nothing is sent while sharing is off. */
+/** Claude, as the partner, does the next thing. Sources that are off send nothing. */
 export function partnerActs() {
-	if (!sharing) return;
-	const [source, type, note] = story[step++ % story.length];
-	add(source, type, note);
+	for (let tries = 0; tries < story.length; tries++) {
+		const [source, type, note] = story[step++ % story.length];
+		if (shared.includes(source)) return add(source, type, note);
+	}
 }
 
 /** Whose screen is open. The real app knows this from the signed-in account. */
@@ -47,9 +48,9 @@ export function openAs(role: 'viewer' | 'sender') {
 }
 
 export async function listEvents(limit: number, after?: StatusEvent): Promise<StatusEvent[]> {
-	if (viewing && !sharing) return [];
-	const start = after ? events.findIndex(({ id }) => id === after.id) + 1 : 0;
-	return events.slice(start, start + limit);
+	const visible = viewing ? events.filter(({ source }) => shared.includes(source)) : events;
+	const start = after ? visible.findIndex(({ id }) => id === after.id) + 1 : 0;
+	return visible.slice(start, start + limit);
 }
 
 export function onNewEvent(callback: () => void) {
@@ -57,10 +58,16 @@ export function onNewEvent(callback: () => void) {
 	return () => void listeners.delete(callback);
 }
 
-export const isSharing = async () => sharing;
+export const listShared = async () => shared;
 
-export async function setSharing(enabled: boolean) {
-	sharing = enabled;
+export async function setSharing(source: string, enabled: boolean) {
+	shared = shared.filter((other) => other !== source);
+	if (enabled) shared.push(source);
+	notify();
+}
+
+export async function pauseAll() {
+	shared = [];
 	notify();
 }
 
@@ -74,7 +81,42 @@ export async function deleteEvent(id: number) {
 }
 
 export async function stopSharing() {
-	sharing = false;
+	shared = [];
 	events = [];
+	connections = { token: null, line: null };
 	notify();
 }
+
+export interface Connections {
+	token: { created_at: string; expires_at: string } | null;
+	line: { linked_at: string } | null;
+}
+
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+let connections: Connections = {
+	token: { created_at: inDays(-3), expires_at: inDays(27) },
+	line: { linked_at: inDays(-3) }
+};
+
+export const INGEST_URL = 'https://your-project.supabase.co/functions/v1/ingest';
+export const getConnections = async () => ({ ...connections });
+
+export async function createToken() {
+	connections.token = { created_at: inDays(0), expires_at: inDays(30) };
+	return 'demo-token-that-does-nothing';
+}
+
+export async function renewToken() {
+	if (connections.token) connections.token.expires_at = inDays(30);
+}
+
+export async function removeToken() {
+	connections.token = null;
+}
+
+export async function unlinkLine() {
+	connections.line = null;
+}
+
+export const createLineCode = async () => '0123456789ab';
+export async function changePassword() {}
