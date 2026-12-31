@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { assertPublicKey } from '../src/lib/keys.ts';
-import { olderThan, statusLabel, timeAgo } from '../src/lib/status.ts';
+import { latestPerSource, olderThan, statusLabel, timeAgo } from '../src/lib/status.ts';
 
 const now = Date.parse('2026-12-30T12:00:00Z');
 
@@ -17,8 +17,16 @@ test('timeAgo tolerates a device clock that is behind', () => {
 });
 
 test('statusLabel falls back to the raw type', () => {
-	assert.equal(statusLabel('busy'), 'Busy');
-	assert.equal(statusLabel('new_source_type'), 'new_source_type');
+	assert.equal(statusLabel({ source: 'manual', type: 'busy' }), 'Busy');
+	assert.equal(statusLabel({ source: 'new_source', type: 'new_type' }), 'new_type');
+});
+
+test('latestPerSource keeps the newest of each, in order', () => {
+	const event = (id: number, source: string) => ({
+		id, source, type: 'x', note: null, occurred_at: ''
+	});
+	const events = [event(4, 'place'), event(3, 'manual'), event(2, 'place'), event(1, 'manual')];
+	assert.deepEqual(latestPerSource(events).map(({ id }) => id), [4, 3]);
 });
 
 test('olderThan breaks ties on id', () => {

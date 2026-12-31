@@ -18,8 +18,30 @@ export interface StatusEvent {
 	occurred_at: string;
 }
 
-export function statusLabel(type: string): string {
-	return STATUSES.find((status) => status.type === type)?.label ?? type;
+/** Only "manual" is connected. The others exist as previews in the demo. */
+const SOURCES: Record<string, { label: string; types: Record<string, string> }> = {
+	manual: {
+		label: 'Status',
+		types: Object.fromEntries(STATUSES.map(({ type, label }) => [type, label]))
+	},
+	line: { label: 'LINE', types: { message: 'New message' } },
+	place: { label: 'Place', types: { arrived: 'Arrived', left: 'Left' } },
+	tiktok: { label: 'TikTok', types: { opened: 'Opened', closed: 'Closed' } },
+	roblox: { label: 'Roblox', types: { playing: 'Playing', stopped: 'Stopped' } }
+};
+
+export function sourceLabel(source: string): string {
+	return SOURCES[source]?.label ?? source;
+}
+
+export function statusLabel({ source, type }: Pick<StatusEvent, 'source' | 'type'>): string {
+	return SOURCES[source]?.types[type] ?? type;
+}
+
+/** The newest event of each source, most recent source first. Expects newest-first input. */
+export function latestPerSource(events: StatusEvent[]): StatusEvent[] {
+	const seen = new Set<string>();
+	return events.filter(({ source }) => !seen.has(source) && seen.add(source));
 }
 
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });

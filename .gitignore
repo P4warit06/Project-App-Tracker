@@ -1,6 +1,8 @@
 node_modules/
 build/
+build-demo/
 .svelte-kit/
 .env
 .env.*
 !.env.example
+!.env.demo

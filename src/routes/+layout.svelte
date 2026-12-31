@@ -4,8 +4,7 @@
 	let { children } = $props();
 </script>
 
-<svelte:head>
-	<title>Shared Status</title>
-</svelte:head>
+<!-- The shapes behind the panels are what makes the glass visible. -->
+<div class="liquid" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <main>{@render children()}</main>

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
@@ -10,7 +11,19 @@ export default defineConfig(({ mode }) => {
 		? [supabase.origin, `${supabase.protocol === 'https:' ? 'wss' : 'ws'}://${supabase.host}`]
 		: [];
 
+	// The demo is the same screens on invented data, built as one self-contained page.
+	const demo = mode === 'demo';
+	const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
+
 	return {
+		resolve: {
+			alias: demo
+				? [
+						{ find: '#lib/api.ts', replacement: src('demo/api.ts') },
+						{ find: '#lib/components/App.svelte', replacement: src('demo/Demo.svelte') }
+					]
+				: []
+		},
 		plugins: [
 			sveltekit({
 				compilerOptions: {
@@ -18,8 +31,10 @@ export default defineConfig(({ mode }) => {
 						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 				},
 				// A single-page app: static files only, no server of our own to patch.
-				adapter: adapter({ fallback: 'index.html' }),
-				csp: {
+				adapter: adapter({ pages: demo ? 'build-demo' : 'build', fallback: 'index.html' }),
+				router: { type: 'hash' },
+				output: { bundleStrategy: demo ? 'inline' : 'split' },
+				csp: demo ? undefined : {
 					mode: 'hash',
 					directives: {
 						'default-src': ['self'],

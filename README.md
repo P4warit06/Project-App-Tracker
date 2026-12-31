@@ -75,6 +75,18 @@ On [Cloudflare Pages](https://developers.cloudflare.com/pages/), use build comma
 `npm run build` and output directory `build`, and set `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY` and `NODE_VERSION=22`. Security headers are in `static/_headers`.
 
+## Try it without any accounts
+
+The demo is the real screens running on invented data, with a scripted partner. It has no
+backend and builds to a single file, `build-demo/index.html`.
+
+```bash
+npm run build:demo
+```
+
+LINE, Place, TikTok and Roblox cards appear there as previews only. In the app itself, the only
+connected source is the status the sender taps.
+
 ## Test
 
 ```bash
