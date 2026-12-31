@@ -6,3 +6,4 @@ build-demo/
 .env.*
 !.env.example
 !.env.demo
+.wrangler/

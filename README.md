@@ -26,86 +26,45 @@ so changing the browser code cannot get around them.
 **Limit:** whoever manages the Supabase project can read the database directly, including
 paused entries. Tell the sender this before they join.
 
-## Set up
+## Put it online
 
-Needs Node 22.18 or newer and a [Supabase](https://supabase.com/docs) project.
+Follow [docs/deploy.md](docs/deploy.md). It uses Supabase for the database and
+[Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/) for the
+page, and needs only a browser.
 
-1. **Create the tables.** Either paste `supabase/migrations/*.sql` into the dashboard's SQL
-   Editor, or use the [CLI](https://supabase.com/docs/guides/local-development):
+## Work on it locally
 
-   ```bash
-   npx supabase link --project-ref YOUR_PROJECT_REF
-   ```
+Needs Node 22.18 or newer, and Docker for the local
+[Supabase stack](https://supabase.com/docs/guides/local-development).
 
-   ```bash
-   npx supabase db push
-   ```
+```bash
+npm install
+```
 
-2. **Close registration.** Under Authentication settings, turn off new user sign-ups and
-   anonymous sign-ins, and set the minimum password length to 12 or more.
+```bash
+npx supabase start
+```
 
-3. **Add the two accounts** under Authentication > Users. The sender should then change their
-   password in the app, so that only they know it.
+```bash
+cp .env.example .env
+```
 
-4. **Give each account its role** in the SQL Editor:
+Put the local URL and **publishable** key that Supabase prints into `.env`. The build refuses a
+secret key. Then:
 
-   ```sql
-   insert into public.profiles (user_id, role)
-   select id, 'viewer' from auth.users where email = 'viewer@example.com';
+```bash
+npm run dev
+```
 
-   insert into public.profiles (user_id, role)
-   select id, 'sender' from auth.users where email = 'sender@example.com';
-   ```
+To try the LINE and Shortcut functions, copy `supabase/functions/.env.example` to `.env` beside it
+and run:
 
-5. **Configure the app:**
+```bash
+npx supabase functions serve
+```
 
-   ```bash
-   cp .env.example .env
-   ```
-
-   Fill in the project URL and the **publishable** key. The build refuses a secret key.
-
-6. **Run it:**
-
-   ```bash
-   npm install
-   ```
-
-   ```bash
-   npm run dev
-   ```
-
-## Deploy
-
-On [Cloudflare Pages](https://developers.cloudflare.com/pages/), use build command
-`npm run build` and output directory `build`, and set `SUPABASE_URL`,
-`SUPABASE_PUBLISHABLE_KEY` and `NODE_VERSION=22`. Security headers are in `static/_headers`.
-
-## Connect Shortcuts and LINE
-
-Only needed if the sender wants the automatic sources.
-
-1. **LINE only:** create a LINE Official Account, enable the
-   [Messaging API](https://developers.line.biz/en/docs/messaging-api/getting-started/), and allow
-   the bot to [join group chats](https://developers.line.biz/en/docs/messaging-api/group-chats/).
-   Copy the channel secret into `supabase/functions/.env` (see `.env.example` there), then:
-
-   ```bash
-   npx supabase secrets set --env-file supabase/functions/.env
-   ```
-
-2. **Deploy the [functions](https://supabase.com/docs/guides/functions).** Leave out
-   `line-webhook` if you do not use LINE.
-
-   ```bash
-   npx supabase functions deploy ingest line-webhook
-   ```
-
-3. **LINE only:** in the LINE Developers console, set the webhook URL to
-   `https://YOUR_PROJECT_REF.supabase.co/functions/v1/line-webhook` and turn webhooks on. Then add
-   the bot to a group with both of you.
-
-The sender does the rest from their own page.
+Build the real app last if you use `npm run preview`: the preview shows whichever of the app and the
+demo was built most recently.
 
 ## Try it without any accounts
 

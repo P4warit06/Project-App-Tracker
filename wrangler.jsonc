@@ -1,0 +1,13 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Must match the Worker's name in the Cloudflare dashboard.
+	"name": "shared-status",
+	"compatibility_date": "2026-12-01",
+	// Static files only: there is no server code of ours to run or patch.
+	"assets": {
+		"directory": "./build",
+		"not_found_handling": "single-page-application"
+	},
+	"workers_dev": true,
+	"preview_urls": false
+}
